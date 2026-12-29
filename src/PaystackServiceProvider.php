@@ -7,6 +7,7 @@ use Illuminate\Routing\Router;
 use Illuminate\Support\ServiceProvider;
 use Matscode\Paystack\Paystack as BasePaystack;
 use Matscode\Paystack\Webhook;
+use Matscode\PaystackLaravel\Exceptions\InvalidSecretException;
 use Matscode\PaystackLaravel\Exceptions\MissingSecretException;
 use Matscode\PaystackLaravel\Http\Middleware\VerifyPaystackWebhook;
 
@@ -38,6 +39,13 @@ class PaystackServiceProvider extends ServiceProvider
             $secrets = $webhook['secret'] ?? [];
             $secrets = is_array($secrets) ? $secrets : explode(',', $secrets);
             $secrets = array_values(array_filter(array_map('trim', $secrets)));
+
+            // The SDK silently ignores these, so every webhook would get a 401.
+            foreach ($secrets as $secret) {
+                if (! str_starts_with($secret, 'whsec_')) {
+                    throw InvalidSecretException::webhookSecret();
+                }
+            }
 
             if ($secrets === [] && $legacy && filled($config['secret_key'] ?? null)) {
                 $secrets = [$config['secret_key']];

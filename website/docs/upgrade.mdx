@@ -47,12 +47,18 @@ paystack()->miscellaneous->bank->resolve($bankCode, $accountNumber);
 
 There is no placeholder key any more. If `PAYSTACK_SECRET_KEY` is missing, you get a `MissingSecretException`.
 
-## 6. Publish the config again
+## 6. Check your published config
 
-If you published the config file, publish it again to get the webhook settings. This overwrites your copy, so save your changes first.
+If you never published the config file, skip this step. If you did, you can keep your copy: the webhook settings load with their defaults and read from `.env`.
 
-```bash
-php artisan vendor:publish --tag=paystack-config --force
+Remove the old placeholder key from `config/paystack.php`, or a missing key won't raise the exception above:
+
+```php
+// Before
+'secret_key' => env('PAYSTACK_SECRET_KEY', 'sk_test_xxxxxxxxxxxxxxxxxxxxxxxx'),
+
+// After
+'secret_key' => env('PAYSTACK_SECRET_KEY'),
 ```
 
 ## What's new

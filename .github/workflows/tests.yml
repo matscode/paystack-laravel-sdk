@@ -32,6 +32,8 @@ jobs:
 
       - name: Install dependencies
         run: |
+          # Laravel 10 and 11 have open security advisories, which Composer refuses to install.
+          composer config audit.block-insecure false
           composer require --dev --no-update "laravel/framework:${{ matrix.laravel }}"
           composer update --prefer-dist --no-interaction --no-progress
 

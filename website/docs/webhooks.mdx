@@ -13,6 +13,8 @@ The `paystack.webhook` middleware checks the signature before your code runs, so
 PAYSTACK_WEBHOOK_SECRET=whsec_xxxxxxxxxxxxxxxxxxxx
 ```
 
+The secret must start with `whsec_`. Anything else throws an `InvalidSecretException`.
+
 ## Add the route
 
 ```php title="routes/api.php"

@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
 use Matscode\Paystack\Enums\WebhookEvent;
 use Matscode\Paystack\Webhook;
+use Matscode\PaystackLaravel\Exceptions\InvalidSecretException;
 use Matscode\PaystackLaravel\Exceptions\MissingSecretException;
 use Matscode\PaystackLaravel\Tests\TestCase;
 
@@ -86,6 +87,19 @@ class WebhookTest extends TestCase
 
         config(['paystack.webhook.secret' => null, 'paystack.webhook.support_legacy_signature' => true]);
         $this->send(self::BODY, $legacy)->assertOk();
+    }
+
+    public function test_a_webhook_secret_without_the_prefix_gives_a_clear_error(): void
+    {
+        config(['paystack.webhook.secret' => 'whsec_new, sk_test_fake']);
+
+        try {
+            $this->app->make(Webhook::class);
+            $this->fail('Expected an InvalidSecretException.');
+        } catch (InvalidSecretException $e) {
+            $this->assertStringContainsString('whsec_', $e->getMessage());
+            $this->assertStringNotContainsString('sk_test_fake', $e->getMessage());
+        }
     }
 
     public function test_a_missing_webhook_secret_gives_a_clear_error(): void
