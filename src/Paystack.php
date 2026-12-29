@@ -2,13 +2,45 @@
 
 namespace Matscode\PaystackLaravel;
 
-use Matscode\Paystack\Paystack as PS;
+use BadMethodCallException;
+use Matscode\Paystack\Paystack as BasePaystack;
+use Matscode\Paystack\Resources\Transaction;
 
-class Paystack extends PS
+class Paystack extends BasePaystack
 {
-    // A neccesary evil to support laravel facades
-    public function __call($method, $arguments)
+    public function __construct(string $secretKey, ?string $callbackUrl = null)
     {
+        parent::__construct($secretKey);
+
+        $this->callbackUrl = $callbackUrl;
+    }
+
+    public function __get(string $name)
+    {
+        $resource = parent::__get($name);
+
+        // Only a default: setCallbackUrl() and the 'callback_url' key still win.
+        if ($resource instanceof Transaction && $this->callbackUrl) {
+            $resource->setCallbackUrl($this->callbackUrl);
+        }
+
+        return $resource;
+    }
+
+    /**
+     * Laravel facades can only call methods, so transaction() returns the
+     * same thing as the transaction property.
+     *
+     * @param  array<int, mixed>  $arguments
+     */
+    public function __call(string $method, array $arguments)
+    {
+        if ($arguments !== []) {
+            throw new BadMethodCallException(
+                "Paystack resources take no arguments. Call {$method}() and then a method on it."
+            );
+        }
+
         return $this->{$method};
     }
 }

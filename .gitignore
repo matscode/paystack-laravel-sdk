@@ -10,3 +10,6 @@ phpunit.xml
 .phpdoc/cache
 
 .DS_Store
+
+# Libraries should not lock their dependencies
+/composer.lock

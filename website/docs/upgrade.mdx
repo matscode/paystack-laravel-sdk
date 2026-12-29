@@ -1,0 +1,64 @@
+---
+title: 'Upgrade to v2'
+description: 'What changed in v2 and how to update your app.'
+---
+
+# Upgrade to v2
+
+## 1. Check your versions
+
+Version 2 moves to version 3 of the Paystack PHP SDK. You need PHP 8.1 or newer and Laravel 10 or newer. Then run:
+
+```bash
+composer require matscode/paystack-laravel-sdk:^2.0
+```
+
+## 2. Check your amounts
+
+The old README said `setAmount()` takes naira. It has always sent the number to Paystack as kobo. If you followed that example, your customers were charged 100 times too little.
+
+```php
+// Charges NGN 750
+Paystack::transaction()->setAmount(75000);
+
+// Charges NGN 75,000
+Paystack::transaction()->setAmount(7500000);
+```
+
+## 3. Update bank calls
+
+Banks moved under `miscellaneous` in the PHP SDK:
+
+```php
+// Before
+Paystack::bank()->list();
+paystack()->bank->resolve($bankCode, $accountNumber);
+
+// After
+Paystack::miscellaneous()->bank->list();
+paystack()->miscellaneous->bank->resolve($bankCode, $accountNumber);
+```
+
+## 4. Check your callback URL
+
+`PAYSTACK_CALLBACK_URL` was ignored before. It now applies to every transaction that doesn't set its own, so check that the value in your `.env` is right.
+
+## 5. Check your secret key
+
+There is no placeholder key any more. If `PAYSTACK_SECRET_KEY` is missing, you get a `MissingSecretException`.
+
+## 6. Publish the config again
+
+If you published the config file, publish it again to get the webhook settings. This overwrites your copy, so save your changes first.
+
+```bash
+php artisan vendor:publish --tag=paystack-config --force
+```
+
+## What's new
+
+- Plans, subscriptions, cards and countries
+- A `paystack.webhook` middleware that verifies webhooks
+- Injecting `Matscode\Paystack\Paystack` now works
+- Tests on Laravel 10, 11, 12 and 13
+- `composer.json` now states the same licence as the `LICENSE` file, GPL-3.0

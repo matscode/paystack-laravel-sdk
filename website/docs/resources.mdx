@@ -1,0 +1,57 @@
+---
+title: 'Plans, Subscriptions and Banks'
+description: 'The other Paystack resources, called from Laravel.'
+---
+
+# Plans, Subscriptions and Banks
+
+Every resource in the PHP SDK works here. These are the common calls. The [PHP SDK docs](https://paystack-php.matsco.de/docs/intro) list every option.
+
+## Plans
+
+```php
+$plan = Paystack::plan()->create([
+    'name' => 'Monthly',
+    'amount' => 500000, // NGN 5,000 in kobo
+    'interval' => 'monthly',
+]);
+
+Paystack::plan()->list();
+Paystack::plan()->fetch('PLN_xxxx');
+Paystack::plan()->update('PLN_xxxx', ['name' => 'Monthly Pro']);
+```
+
+## Subscriptions
+
+```php
+Paystack::subscription()->create([
+    'customer' => 'CUS_xxxx',
+    'plan' => 'PLN_xxxx',
+]);
+
+Paystack::subscription()->list();
+Paystack::subscription()->fetch('SUB_xxxx');
+Paystack::subscription()->enable(['code' => 'SUB_xxxx', 'token' => $token]);
+Paystack::subscription()->disable(['code' => 'SUB_xxxx', 'token' => $token]);
+
+// Let a customer update their card
+$link = Paystack::subscription()->generateManageLink('SUB_xxxx');
+Paystack::subscription()->emailManageLink('SUB_xxxx');
+```
+
+## Banks, cards and countries
+
+These sit under `miscellaneous`. Call `miscellaneous()` as a method on the facade, then read the resource as a property:
+
+```php
+Paystack::miscellaneous()->bank->list(['country' => 'nigeria']);
+Paystack::miscellaneous()->bank->resolve($bankCode, $accountNumber);
+Paystack::miscellaneous()->card->resolveInfo('539983');
+Paystack::miscellaneous()->country->list();
+```
+
+With the helper, use properties all the way:
+
+```php
+paystack()->miscellaneous->bank->list();
+```

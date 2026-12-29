@@ -1,0 +1,87 @@
+---
+title: 'Webhooks'
+description: 'Verify Paystack webhooks with a middleware.'
+---
+
+# Webhooks
+
+The `paystack.webhook` middleware checks the signature before your code runs, so your controller only sees genuine events.
+
+## Set the secret
+
+```bash
+PAYSTACK_WEBHOOK_SECRET=whsec_xxxxxxxxxxxxxxxxxxxx
+```
+
+## Add the route
+
+```php title="routes/api.php"
+use App\Http\Controllers\PaystackWebhookController;
+
+Route::post('/paystack/webhook', PaystackWebhookController::class)
+    ->middleware('paystack.webhook');
+```
+
+Routes in `routes/api.php` start with `/api`, so the URL to give Paystack is `https://your-app.com/api/paystack/webhook`. If you use `routes/web.php` instead, exclude the route from CSRF protection.
+
+## Handle the event
+
+Type-hint `Webhook` and you get the verified one:
+
+```php
+namespace App\Http\Controllers;
+
+use Matscode\Paystack\Enums\WebhookEvent;
+use Matscode\Paystack\Webhook;
+
+class PaystackWebhookController
+{
+    public function __invoke(Webhook $webhook)
+    {
+        if ($webhook->event() === WebhookEvent::CHARGE_SUCCESS->value) {
+            $reference = $webhook->data()->reference;
+
+            // Mark the order as paid.
+        }
+
+        return response()->json(['message' => 'Received']);
+    }
+}
+```
+
+:::warning[Return a Laravel response]
+Don't use the PHP SDK's `$webhook->success()` or `$webhook->failure()` in Laravel. They print the reply straight away, so it would be sent twice.
+:::
+
+## Handle each event once
+
+Paystack can send the same event again. `idempotencyKey()` is the same for identical events:
+
+```php
+if (! Cache::add($webhook->idempotencyKey(), true, now()->addDays(3))) {
+    return response()->json(['message' => 'Already handled']);
+}
+```
+
+## What the middleware returns
+
+| Problem | Status |
+| :--- | :--- |
+| Missing, wrong or expired signature | `401` |
+| Signed, but not a valid event | `400` |
+
+## Changing your secret
+
+List both secrets until Paystack has fully switched to the new one:
+
+```bash
+PAYSTACK_WEBHOOK_SECRET=whsec_new,whsec_old
+```
+
+## The older signature
+
+To verify the older `X-Paystack-Signature` header, leave `PAYSTACK_WEBHOOK_SECRET` empty and turn this on. It uses your secret key.
+
+```bash
+PAYSTACK_WEBHOOK_LEGACY=true
+```
