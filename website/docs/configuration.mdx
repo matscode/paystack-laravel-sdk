@@ -1,0 +1,24 @@
+---
+title: 'Configuration'
+description: 'Environment variables and the config file.'
+---
+
+# Configuration
+
+Everything can be set in `.env`:
+
+| Variable | Default | What it does |
+| :--- | :--- | :--- |
+| `PAYSTACK_SECRET_KEY` | none | Your `sk_test_...` or `sk_live_...` key. Required. |
+| `PAYSTACK_CALLBACK_URL` | none | Where customers go after payment, unless you set one in code. |
+| `PAYSTACK_WEBHOOK_SECRET` | none | Your `whsec_...` signing secret. Separate several with commas. |
+| `PAYSTACK_WEBHOOK_TOLERANCE` | `300` | How old a webhook may be, in seconds. `0` turns the check off. |
+| `PAYSTACK_WEBHOOK_LEGACY` | `false` | Accept the older `X-Paystack-Signature` header. |
+
+To change the config file itself, publish it:
+
+```bash
+php artisan vendor:publish --tag=paystack-config
+```
+
+If the secret key is missing, the package throws a `MissingSecretException` that names the variable to set.

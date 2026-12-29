@@ -1,0 +1,76 @@
+---
+slug: /intro
+sidebar_label: 'Getting Started'
+title: 'Getting Started'
+description: 'Install the Paystack Laravel SDK and take your first payment.'
+---
+
+# Getting Started
+
+The Laravel package for the [Paystack PHP SDK](https://paystack-php.matsco.de). It adds a facade, a helper, a config file and a webhook middleware.
+
+## Requirements
+
+- PHP 8.1 or newer
+- Laravel 10, 11, 12 or 13
+
+:::note[Laravel 10 and 11]
+These versions have open security advisories, so recent versions of Composer may refuse to install them. Upgrade to Laravel 12 or 13 if you can.
+:::
+
+## Installation
+
+```bash
+composer require matscode/paystack-laravel-sdk
+```
+
+Add your secret key from the Paystack dashboard to `.env`:
+
+```bash
+PAYSTACK_SECRET_KEY=sk_test_xxxxxxxxxxxxxxxxxxxx
+```
+
+:::danger[Keep your secret key safe]
+Never commit it or use it in frontend code.
+:::
+
+## Your first payment
+
+```php
+use Matscode\PaystackLaravel\Facades\Paystack;
+
+$response = Paystack::transaction()->initialize([
+    'email' => 'customer@example.com',
+    'amount' => 500000, // NGN 5,000 in kobo
+    'callback_url' => route('payment.callback'),
+]);
+
+return redirect()->away($response->data->authorization_url);
+```
+
+:::warning[Amounts are in kobo]
+Paystack expects the smallest unit of the currency: kobo for NGN, pesewas for GHS. Multiply by 100, so NGN 5,000 is `500000`.
+:::
+
+## Three ways to call it
+
+They all return the same instance, so use whichever you like.
+
+```php
+use Matscode\PaystackLaravel\Facades\Paystack as PaystackFacade;
+use Matscode\PaystackLaravel\Paystack;
+
+// Facade: call the resource as a method
+PaystackFacade::transaction()->verify($reference);
+
+// Helper
+paystack()->transaction->verify($reference);
+
+// Dependency injection
+public function show(Paystack $paystack, string $reference)
+{
+    return $paystack->transaction->verify($reference);
+}
+```
+
+Type-hinting `Matscode\Paystack\Paystack` from the PHP SDK works too.

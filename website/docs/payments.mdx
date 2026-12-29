@@ -1,0 +1,83 @@
+---
+title: 'Payments'
+description: 'Start a payment, send the customer to Paystack and confirm it.'
+---
+
+# Payments
+
+## Start a payment
+
+Pass an array:
+
+```php
+$response = Paystack::transaction()->initialize([
+    'email' => $user->email,
+    'amount' => 7500000, // NGN 75,000 in kobo
+]);
+```
+
+Or chain methods:
+
+```php
+$transaction = Paystack::transaction()
+    ->setEmail($user->email)
+    ->setAmount(7500000) // NGN 75,000 in kobo
+    ->addMetadata(['order_id' => $order->id]);
+
+$order->update(['payment_reference' => $transaction->getReference()]);
+
+$response = $transaction->initialize();
+
+return redirect()->away($response->data->authorization_url);
+```
+
+Read the reference before calling `initialize()`, because the SDK clears it afterwards. You can also read it from `$response->data->reference`.
+
+## The callback URL
+
+The first one that is set wins:
+
+1. The `callback_url` key passed to `initialize()`
+2. `setCallbackUrl()`
+3. `PAYSTACK_CALLBACK_URL`
+4. The URL in your Paystack dashboard
+
+## Confirm a payment
+
+When the customer comes back, check with Paystack before you give them anything:
+
+```php
+public function callback(Request $request)
+{
+    $order = Order::where('payment_reference', $request->query('reference'))->firstOrFail();
+
+    $payment = Paystack::transaction()->verify($order->payment_reference);
+
+    $paid = $payment->data->status === 'success'
+        && $payment->data->amount === $order->amount_in_kobo;
+
+    abort_unless($paid, 402);
+
+    // Mark the order as paid.
+}
+```
+
+Compare the amount as well as the status. If you only need a yes or no, use `isSuccessful()`:
+
+```php
+if (Paystack::transaction()->isSuccessful($reference)) {
+    // ...
+}
+```
+
+:::tip
+Customers sometimes close the tab before they come back. Use [webhooks](./webhooks.mdx) too.
+:::
+
+## List transactions
+
+```php
+$transactions = Paystack::transaction()->list(50, 1);
+```
+
+Responses are objects, so use `$response->data`, not `$response['data']`.

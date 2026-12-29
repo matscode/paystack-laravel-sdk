@@ -1,0 +1,42 @@
+---
+title: 'Testing Your App'
+description: 'Test payments and webhooks without calling Paystack.'
+---
+
+# Testing Your App
+
+## Payments
+
+Give your tests a fake key:
+
+```xml title="phpunit.xml"
+<env name="PAYSTACK_SECRET_KEY" value="sk_test_fake"/>
+```
+
+Then mock the facade so that no test calls Paystack:
+
+```php
+use Matscode\PaystackLaravel\Facades\Paystack;
+
+Paystack::shouldReceive('transaction->isSuccessful')
+    ->with('ref_123')
+    ->andReturn(true);
+```
+
+`Http::fake()` doesn't work here, because the SDK uses its own Guzzle client.
+
+## Webhooks
+
+Sign a payload yourself and send it to your route:
+
+```php
+config(['paystack.webhook.secret' => 'whsec_test']);
+
+$payload = ['event' => 'charge.success', 'data' => ['reference' => 'ref_123']];
+$time = time();
+$signature = hash_hmac('sha512', $time.'.'.json_encode($payload), 'whsec_test');
+
+$this->postJson('/api/paystack/webhook', $payload, [
+    'Paystack-Signature' => "t={$time},v1={$signature}",
+])->assertOk();
+```
