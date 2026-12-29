@@ -1,0 +1,428 @@
+# Paystack Laravel SDK
+
+> Take Paystack payments in Laravel
+
+This file contains all documentation content in a single document following the llmstxt.org standard.
+
+## Configuration
+
+Everything can be set in `.env`:
+
+| Variable | Default | What it does |
+| :--- | :--- | :--- |
+| `PAYSTACK_SECRET_KEY` | none | Your `sk_test_...` or `sk_live_...` key. Required. |
+| `PAYSTACK_CALLBACK_URL` | none | Where customers go after payment, unless you set one in code. |
+| `PAYSTACK_WEBHOOK_SECRET` | none | Your `whsec_...` signing secret. Separate several with commas. |
+| `PAYSTACK_WEBHOOK_TOLERANCE` | `300` | How old a webhook may be, in seconds. `0` turns the check off. |
+| `PAYSTACK_WEBHOOK_LEGACY` | `false` | Accept the older `X-Paystack-Signature` header. |
+
+To change the config file itself, publish it:
+
+```bash
+php artisan vendor:publish --tag=paystack-config
+```
+
+If the secret key is missing, the package throws a `MissingSecretException` that names the variable to set.
+
+---
+
+## Getting Started
+
+The Laravel package for the [Paystack PHP SDK](https://paystack-php.matsco.de). It adds a facade, a helper, a config file and a webhook middleware.
+
+### Requirements
+
+- PHP 8.1 or newer
+- Laravel 10, 11, 12 or 13
+
+:::note[Laravel 10 and 11]
+These versions have open security advisories, so recent versions of Composer may refuse to install them. Upgrade to Laravel 12 or 13 if you can.
+:::
+
+### Installation
+
+```bash
+composer require matscode/paystack-laravel-sdk
+```
+
+Add your secret key from the Paystack dashboard to `.env`:
+
+```bash
+PAYSTACK_SECRET_KEY=sk_test_xxxxxxxxxxxxxxxxxxxx
+```
+
+:::danger[Keep your secret key safe]
+Never commit it or use it in frontend code.
+:::
+
+### Your first payment
+
+```php
+use Matscode\PaystackLaravel\Facades\Paystack;
+
+$response = Paystack::transaction()->initialize([
+    'email' => 'customer@example.com',
+    'amount' => 500000, // NGN 5,000 in kobo
+    'callback_url' => route('payment.callback'),
+]);
+
+return redirect()->away($response->data->authorization_url);
+```
+
+:::warning[Amounts are in kobo]
+Paystack expects the smallest unit of the currency: kobo for NGN, pesewas for GHS. Multiply by 100, so NGN 5,000 is `500000`.
+:::
+
+### Three ways to call it
+
+They all return the same instance, so use whichever you like.
+
+```php
+use Matscode\PaystackLaravel\Facades\Paystack as PaystackFacade;
+use Matscode\PaystackLaravel\Paystack;
+
+// Facade: call the resource as a method
+PaystackFacade::transaction()->verify($reference);
+
+// Helper
+paystack()->transaction->verify($reference);
+
+// Dependency injection
+public function show(Paystack $paystack, string $reference)
+{
+    return $paystack->transaction->verify($reference);
+}
+```
+
+Type-hinting `Matscode\Paystack\Paystack` from the PHP SDK works too.
+
+---
+
+## Payments
+
+### Start a payment
+
+Pass an array:
+
+```php
+$response = Paystack::transaction()->initialize([
+    'email' => $user->email,
+    'amount' => 7500000, // NGN 75,000 in kobo
+]);
+```
+
+Or chain methods:
+
+```php
+$transaction = Paystack::transaction()
+    ->setEmail($user->email)
+    ->setAmount(7500000) // NGN 75,000 in kobo
+    ->addMetadata(['order_id' => $order->id]);
+
+$order->update(['payment_reference' => $transaction->getReference()]);
+
+$response = $transaction->initialize();
+
+return redirect()->away($response->data->authorization_url);
+```
+
+Read the reference before calling `initialize()`, because the SDK clears it afterwards. You can also read it from `$response->data->reference`.
+
+### The callback URL
+
+The first one that is set wins:
+
+1. The `callback_url` key passed to `initialize()`
+2. `setCallbackUrl()`
+3. `PAYSTACK_CALLBACK_URL`
+4. The URL in your Paystack dashboard
+
+### Confirm a payment
+
+When the customer comes back, check with Paystack before you give them anything:
+
+```php
+public function callback(Request $request)
+{
+    $order = Order::where('payment_reference', $request->query('reference'))->firstOrFail();
+
+    $payment = Paystack::transaction()->verify($order->payment_reference);
+
+    $paid = $payment->data->status === 'success'
+        && $payment->data->amount === $order->amount_in_kobo;
+
+    abort_unless($paid, 402);
+
+    // Mark the order as paid.
+}
+```
+
+Compare the amount as well as the status. If you only need a yes or no, use `isSuccessful()`:
+
+```php
+if (Paystack::transaction()->isSuccessful($reference)) {
+    // ...
+}
+```
+
+:::tip
+Customers sometimes close the tab before they come back. Use [webhooks](./webhooks.mdx) too.
+:::
+
+### List transactions
+
+```php
+$transactions = Paystack::transaction()->list(50, 1);
+```
+
+Responses are objects, so use `$response->data`, not `$response['data']`.
+
+---
+
+## Plans, Subscriptions and Banks
+
+Every resource in the PHP SDK works here. These are the common calls. The [PHP SDK docs](https://paystack-php.matsco.de/docs/intro) list every option.
+
+### Plans
+
+```php
+$plan = Paystack::plan()->create([
+    'name' => 'Monthly',
+    'amount' => 500000, // NGN 5,000 in kobo
+    'interval' => 'monthly',
+]);
+
+Paystack::plan()->list();
+Paystack::plan()->fetch('PLN_xxxx');
+Paystack::plan()->update('PLN_xxxx', ['name' => 'Monthly Pro']);
+```
+
+### Subscriptions
+
+```php
+Paystack::subscription()->create([
+    'customer' => 'CUS_xxxx',
+    'plan' => 'PLN_xxxx',
+]);
+
+Paystack::subscription()->list();
+Paystack::subscription()->fetch('SUB_xxxx');
+Paystack::subscription()->enable(['code' => 'SUB_xxxx', 'token' => $token]);
+Paystack::subscription()->disable(['code' => 'SUB_xxxx', 'token' => $token]);
+
+// Let a customer update their card
+$link = Paystack::subscription()->generateManageLink('SUB_xxxx');
+Paystack::subscription()->emailManageLink('SUB_xxxx');
+```
+
+### Banks, cards and countries
+
+These sit under `miscellaneous`. Call `miscellaneous()` as a method on the facade, then read the resource as a property:
+
+```php
+Paystack::miscellaneous()->bank->list(['country' => 'nigeria']);
+Paystack::miscellaneous()->bank->resolve($bankCode, $accountNumber);
+Paystack::miscellaneous()->card->resolveInfo('539983');
+Paystack::miscellaneous()->country->list();
+```
+
+With the helper, use properties all the way:
+
+```php
+paystack()->miscellaneous->bank->list();
+```
+
+---
+
+## Testing Your App
+
+### Payments
+
+Give your tests a fake key:
+
+```xml title="phpunit.xml"
+<env name="PAYSTACK_SECRET_KEY" value="sk_test_fake"/>
+```
+
+Then mock the facade so that no test calls Paystack:
+
+```php
+use Matscode\PaystackLaravel\Facades\Paystack;
+
+Paystack::shouldReceive('transaction->isSuccessful')
+    ->with('ref_123')
+    ->andReturn(true);
+```
+
+`Http::fake()` doesn't work here, because the SDK uses its own Guzzle client.
+
+### Webhooks
+
+Sign a payload yourself and send it to your route:
+
+```php
+config(['paystack.webhook.secret' => 'whsec_test']);
+
+$payload = ['event' => 'charge.success', 'data' => ['reference' => 'ref_123']];
+$time = time();
+$signature = hash_hmac('sha512', $time.'.'.json_encode($payload), 'whsec_test');
+
+$this->postJson('/api/paystack/webhook', $payload, [
+    'Paystack-Signature' => "t={$time},v1={$signature}",
+])->assertOk();
+```
+
+---
+
+## Upgrade to v2
+
+### 1. Check your versions
+
+Version 2 moves to version 3 of the Paystack PHP SDK. You need PHP 8.1 or newer and Laravel 10 or newer. Then run:
+
+```bash
+composer require matscode/paystack-laravel-sdk:^2.0
+```
+
+### 2. Check your amounts
+
+The old README said `setAmount()` takes naira. It has always sent the number to Paystack as kobo. If you followed that example, your customers were charged 100 times too little.
+
+```php
+// Charges NGN 750
+Paystack::transaction()->setAmount(75000);
+
+// Charges NGN 75,000
+Paystack::transaction()->setAmount(7500000);
+```
+
+### 3. Update bank calls
+
+Banks moved under `miscellaneous` in the PHP SDK:
+
+```php
+// Before
+Paystack::bank()->list();
+paystack()->bank->resolve($bankCode, $accountNumber);
+
+// After
+Paystack::miscellaneous()->bank->list();
+paystack()->miscellaneous->bank->resolve($bankCode, $accountNumber);
+```
+
+### 4. Check your callback URL
+
+`PAYSTACK_CALLBACK_URL` was ignored before. It now applies to every transaction that doesn't set its own, so check that the value in your `.env` is right.
+
+### 5. Check your secret key
+
+There is no placeholder key any more. If `PAYSTACK_SECRET_KEY` is missing, you get a `MissingSecretException`.
+
+### 6. Check your published config
+
+If you never published the config file, skip this step. If you did, you can keep your copy: the webhook settings load with their defaults and read from `.env`.
+
+Remove the old placeholder key from `config/paystack.php`, or a missing key won't raise the exception above:
+
+```php
+// Before
+'secret_key' => env('PAYSTACK_SECRET_KEY', 'sk_test_xxxxxxxxxxxxxxxxxxxxxxxx'),
+
+// After
+'secret_key' => env('PAYSTACK_SECRET_KEY'),
+```
+
+### What's new
+
+- Plans, subscriptions, cards and countries
+- A `paystack.webhook` middleware that verifies webhooks
+- Injecting `Matscode\Paystack\Paystack` now works
+- Tests on Laravel 10, 11, 12 and 13
+- `composer.json` now states the same licence as the `LICENSE` file, GPL-3.0
+
+---
+
+## Webhooks
+
+The `paystack.webhook` middleware checks the signature before your code runs, so your controller only sees genuine events.
+
+### Set the secret
+
+```bash
+PAYSTACK_WEBHOOK_SECRET=whsec_xxxxxxxxxxxxxxxxxxxx
+```
+
+The secret must start with `whsec_`. Anything else throws an `InvalidSecretException`.
+
+### Add the route
+
+```php title="routes/api.php"
+use App\Http\Controllers\PaystackWebhookController;
+
+Route::post('/paystack/webhook', PaystackWebhookController::class)
+    ->middleware('paystack.webhook');
+```
+
+Routes in `routes/api.php` start with `/api`, so the URL to give Paystack is `https://your-app.com/api/paystack/webhook`. If you use `routes/web.php` instead, exclude the route from CSRF protection.
+
+### Handle the event
+
+Type-hint `Webhook` and you get the verified one:
+
+```php
+namespace App\Http\Controllers;
+
+use Matscode\Paystack\Enums\WebhookEvent;
+use Matscode\Paystack\Webhook;
+
+class PaystackWebhookController
+{
+    public function __invoke(Webhook $webhook)
+    {
+        if ($webhook->event() === WebhookEvent::CHARGE_SUCCESS->value) {
+            $reference = $webhook->data()->reference;
+
+            // Mark the order as paid.
+        }
+
+        return response()->json(['message' => 'Received']);
+    }
+}
+```
+
+:::warning[Return a Laravel response]
+Don't use the PHP SDK's `$webhook->success()` or `$webhook->failure()` in Laravel. They print the reply straight away, so it would be sent twice.
+:::
+
+### Handle each event once
+
+Paystack can send the same event again. `idempotencyKey()` is the same for identical events:
+
+```php
+if (! Cache::add($webhook->idempotencyKey(), true, now()->addDays(3))) {
+    return response()->json(['message' => 'Already handled']);
+}
+```
+
+### What the middleware returns
+
+| Problem | Status |
+| :--- | :--- |
+| Missing, wrong or expired signature | `401` |
+| Signed, but not a valid event | `400` |
+
+### Changing your secret
+
+List both secrets until Paystack has fully switched to the new one:
+
+```bash
+PAYSTACK_WEBHOOK_SECRET=whsec_new,whsec_old
+```
+
+### The older signature
+
+To verify the older `X-Paystack-Signature` header, leave `PAYSTACK_WEBHOOK_SECRET` empty and turn this on. It uses your secret key.
+
+```bash
+PAYSTACK_WEBHOOK_LEGACY=true
+```

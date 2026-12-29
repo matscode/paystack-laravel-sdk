@@ -1,0 +1,1 @@
+"use strict";(self.webpackChunkpaystack_laravel_sdk_docs=self.webpackChunkpaystack_laravel_sdk_docs||[]).push([["56"],{8552(s){s.exports=JSON.parse('{"name":"docusaurus-plugin-content-pages","id":"default"}')}}]);

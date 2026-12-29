@@ -1,0 +1,15 @@
+# Paystack Laravel SDK
+
+> Take Paystack payments in Laravel
+
+This file contains links to documentation sections following the llmstxt.org standard.
+
+## Table of Contents
+
+- [Configuration](https://paystack-laravel.matsco.de/docs/configuration): Environment variables and the config file.
+- [Getting Started](https://paystack-laravel.matsco.de/docs/intro): Install the Paystack Laravel SDK and take your first payment.
+- [Payments](https://paystack-laravel.matsco.de/docs/payments): Start a payment, send the customer to Paystack and confirm it.
+- [Plans, Subscriptions and Banks](https://paystack-laravel.matsco.de/docs/resources): The other Paystack resources, called from Laravel.
+- [Testing Your App](https://paystack-laravel.matsco.de/docs/testing): Test payments and webhooks without calling Paystack.
+- [Upgrade to v2](https://paystack-laravel.matsco.de/docs/upgrade): What changed in v2 and how to update your app.
+- [Webhooks](https://paystack-laravel.matsco.de/docs/webhooks): Verify Paystack webhooks with a middleware.

@@ -1,0 +1,1 @@
+"use strict";(self.webpackChunkpaystack_laravel_sdk_docs=self.webpackChunkpaystack_laravel_sdk_docs||[]).push([["668"],{6569(s,a,e){e.r(a),e.d(a,{default:()=>k});var r=e(4848);e(6540);var c=e(4164),l=e(4308),d=e(8287),t=e(2831),u=e(1085);function k(s){return(0,r.jsx)(l.e3,{className:(0,c.A)(d.G.wrapper.docsPages),children:(0,r.jsx)(u.A,{children:(0,t.v)(s.route.routes)})})}}}]);
