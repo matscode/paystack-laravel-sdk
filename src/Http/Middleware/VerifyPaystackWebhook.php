@@ -3,7 +3,7 @@
 namespace Matscode\PaystackLaravel\Http\Middleware;
 
 use Closure;
-use Illuminate\Contracts\Container\Container;
+use Illuminate\Container\Container;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Matscode\Paystack\Exceptions\InvalidSignatureException;
@@ -20,6 +20,9 @@ class VerifyPaystackWebhook
 
     public function handle(Request $request, Closure $next): Response
     {
+        // Drop the last verified webhook, so this one is checked with the current config.
+        $this->container->forgetInstance(Webhook::class);
+
         $webhook = $this->container->make(Webhook::class);
 
         try {

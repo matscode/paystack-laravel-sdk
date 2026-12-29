@@ -24,6 +24,7 @@ class WebhookTest extends TestCase
         })->middleware('paystack.webhook');
     }
 
+    /** @param array<string, string> $headers */
     private function send(string $body, array $headers): TestResponse
     {
         $server = $this->transformHeadersToServerVars($headers + ['Content-Type' => 'application/json']);
@@ -31,6 +32,7 @@ class WebhookTest extends TestCase
         return $this->call('POST', '/paystack/webhook', [], [], [], $server, $body);
     }
 
+    /** @return array<string, string> */
     private function signature(string $body, string $secret = 'whsec_fake', ?int $time = null): array
     {
         $time ??= time();
@@ -77,6 +79,16 @@ class WebhookTest extends TestCase
 
         $this->send(self::BODY, $this->signature(self::BODY, 'whsec_new'))->assertOk();
         $this->send(self::BODY, $this->signature(self::BODY, 'whsec_old'))->assertOk();
+    }
+
+    public function test_each_webhook_is_checked_with_the_current_config(): void
+    {
+        $this->send(self::BODY, $this->signature(self::BODY))->assertOk();
+
+        config(['paystack.webhook.secret' => 'whsec_changed']);
+
+        $this->send(self::BODY, $this->signature(self::BODY))->assertUnauthorized();
+        $this->send(self::BODY, $this->signature(self::BODY, 'whsec_changed'))->assertOk();
     }
 
     public function test_the_legacy_signature_only_works_when_turned_on(): void

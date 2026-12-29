@@ -4,6 +4,8 @@ namespace Matscode\PaystackLaravel;
 
 use BadMethodCallException;
 use Matscode\Paystack\Paystack as BasePaystack;
+use Matscode\Paystack\Providers\ResourceContainer;
+use Matscode\Paystack\Resources\BaseResource;
 use Matscode\Paystack\Resources\Transaction;
 
 class Paystack extends BasePaystack
@@ -15,6 +17,9 @@ class Paystack extends BasePaystack
         $this->callbackUrl = $callbackUrl;
     }
 
+    /**
+     * @return BaseResource|ResourceContainer
+     */
     public function __get(string $name)
     {
         $resource = parent::__get($name);
@@ -32,6 +37,7 @@ class Paystack extends BasePaystack
      * same thing as the transaction property.
      *
      * @param  array<int, mixed>  $arguments
+     * @return BaseResource|ResourceContainer
      */
     public function __call(string $method, array $arguments)
     {
